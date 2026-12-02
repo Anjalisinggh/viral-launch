@@ -1,0 +1,55 @@
+{
+  "title": "Doki launch X",
+  "size": [1920, 1080],
+  "fps": 30,
+  "duration": 24,
+  "bpm": 120,
+  "brand": {
+    "bg": "#fbefdc",
+    "dark": "#141210",
+    "ink": "#141210",
+    "accent": "#f26a2e",
+    "font": "Schibsted Grotesk",
+    "accentFont": "Instrument Serif",
+    "fontsCss": "https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&family=Instrument+Serif:ital@0;1&display=block"
+  },
+  "shots": [
+    { "at": 0, "kind": "chat", "theme": "dark", "name": "Sam",
+      "messages": [
+        { "from": "them", "text": "is the agent done yet??", "at": 0 },
+        { "from": "me", "text": "still working i think", "at": 0.6, "typing": 0.3 },
+        { "from": "them", "text": "bro it finished *40 min ago*", "at": 1.1 }
+      ],
+      "push": { "at": 1.4, "dur": 0.9, "scale": 1.35, "lift": 12 } },
+    { "at": 2.5, "kind": "card", "theme": "dark", "text": "Your agent *needed a pet.*", "hit": true },
+    { "at": 4.0, "kind": "card", "theme": "dark", "steps": ["This is", "This is *Doki*"], "stepEvery": 0.5 },
+    { "at": 5.0, "kind": "media", "src": "assets/wallpaper.png", "pixelated": true, "in": "scale-up", "zoom": [1, 1.06] },
+    { "at": 7.0, "kind": "card", "text": "A pet for your *Mac*" },
+    { "at": 8.5, "kind": "media", "src": "assets/og.png", "window": true, "aspect": "1200 / 630", "zoom": [1, 1.08], "label": "Agent's done → Doki runs over" },
+    { "at": 11.0, "kind": "card", "text": "*Runs* over when it's done" },
+    { "at": 12.5, "kind": "card", "theme": "dark", "text": "*Asks* when it needs you", "in": "circle" },
+    { "at": 14.0, "kind": "montage", "each": 0.5,
+      "items": ["assets/mango.webp", "assets/bubu.webp", "assets/boba.webp", "assets/luma.webp", "assets/momo.webp", "assets/zippy.webp"] },
+    { "at": 17.0, "kind": "grid", "cols": 5, "rows": 2, "gap": 24, "radius": 28,
+      "items": [
+        { "src": "assets/kiki.webp" }, { "src": "assets/mango.webp" }, { "src": "assets/bubu.webp" }, { "src": "assets/boba.webp" }, { "src": "assets/luma.webp" },
+        { "src": "assets/momo.webp" }, { "src": "assets/zippy.webp" }, { "src": "assets/zuzu.webp" }, { "src": "assets/pesto.webp" }, { "src": "assets/nuggie.webp" }
+      ] },
+    { "at": 19.0, "kind": "card", "theme": "dark", "text": "10 pets. *10 voices.*" },
+    { "at": 20.0, "kind": "card", "text": "Never miss a *done* again.", "in": "fade" },
+    { "at": 21.5, "kind": "logo", "src": "assets/doki-icon.svg", "text": "doki", "sub": "meetdoki.app · free for Mac", "subAt": 1.0, "in": "fade" }
+  ],
+  "cues": [[2.4, "scratch", 0.8], [3.4, "riser", 0.6]],
+  "music": {
+    "sections": [
+      { "at": 0, "mode": "ticks" },
+      { "at": 2.5, "mode": "build" },
+      { "at": 5.0, "mode": "full" },
+      { "at": 12.5, "mode": "pad" },
+      { "at": 14.0, "mode": "full" },
+      { "at": 19.8, "mode": "silence" },
+      { "at": 20.1, "mode": "full" },
+      { "at": 23.0, "mode": "silence" }
+    ]
+  }
+}
