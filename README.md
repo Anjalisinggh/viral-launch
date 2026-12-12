@@ -159,8 +159,8 @@ node --experimental-strip-types scripts/render.ts examples/doki --stills 0,5,10
 # Live preview in your browser
 node --experimental-strip-types scripts/render.ts examples/doki --serve
 
-# Full render → examples/doki/out/doki-launch-x.mp4
-bash scripts/build.sh examples/doki
+# Full render → examples/doki/out/doki-launch-x.mp4 (WORKERS renders frames in parallel)
+WORKERS=4 bash scripts/build.sh examples/doki
 ```
 
 ## Repository layout

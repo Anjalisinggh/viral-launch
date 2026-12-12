@@ -7,6 +7,7 @@
 //   node --experimental-strip-types render.ts <project> --stills 0,2.5,5  → out/still-<t>.png only
 //   node --experimental-strip-types render.ts <project> --serve           → live preview in your browser
 //   options: --fps 30  --port 4173  --mblur 3 (sub-frames per frame; overrides storyboard motionBlur)
+//            --workers 6 (render frames in parallel browsers; frames are pure functions of t)
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -29,6 +30,7 @@ const stills = flag('--stills');
 const port = Number(flag('--port') ?? 4173);
 const fpsFlag = flag('--fps');
 const mblurFlag = flag('--mblur');
+const workers = Math.max(1, Number(flag('--workers') ?? 1));
 const project = resolve(args[0] ?? '.');
 if (!existsSync(join(project, 'storyboard.json'))) {
   console.error(`no storyboard.json in ${project}`);
@@ -97,13 +99,19 @@ if (serveOnly) {
   writeFileSync(join(out, 'cues.json'), JSON.stringify(await probe.evaluate(() => window.CUES)));
   await probe.close();
 
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-  page.on('pageerror', (e: Error) => console.error('page error:', e.message));
-  page.on('console', (m: { type(): string; text(): string }) => m.type() === 'error' && console.error('console:', m.text()));
-  await page.goto(url);
-  await page.waitForFunction(() => window.videoReady === true, null, { timeout: 60000 });
-  const stage = await page.$('#stage');
-  const frameAt = (t: number) => page.evaluate((x: number) => window.renderAt(x), t);
+  // one browser per worker: Chrome draws in software, so separate processes use separate cores
+  const browsers = [browser, ...(await Promise.all(Array.from({ length: (typeof stills === 'string' ? 1 : workers) - 1 }, () => chromium.launch())))];
+  const renderers = await Promise.all(browsers.map(async (b) => {
+    const pg = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    pg.on('pageerror', (e: Error) => console.error('page error:', e.message));
+    pg.on('console', (m: { type(): string; text(): string }) => m.type() === 'error' && console.error('console:', m.text()));
+    await pg.goto(url);
+    await pg.waitForFunction(() => window.videoReady === true, null, { timeout: 60000 });
+    const st = await pg.$('#stage');
+    return { at: (t: number) => pg.evaluate((x: number) => window.renderAt(x), t), shot: () => st.screenshot({ type: 'png' }) as Promise<Buffer>, st };
+  }));
+  const stage = renderers[0].st;
+  const frameAt = renderers[0].at;
 
   if (typeof stills === 'string') {
     for (const t of stills.split(',').map(Number)) {
@@ -121,19 +129,41 @@ if (serveOnly) {
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file,
     ], { stdio: ['pipe', 'inherit', 'inherit'] });
     const frames = Math.round(duration * fps);
+    const total = frames * mb;
     if (mb > 1) console.log(`motion blur: ${mb} sub-frames per frame, shutter ${shutter}`);
-    for (let i = 0; i < frames; i++) {
-      for (let k = 0; k < mb; k++) {
-        await frameAt((i + (mb > 1 ? (shutter * k) / mb : 0)) / fps);
-        const png: Buffer = await stage.screenshot({ type: 'png' });
+    if (renderers.length > 1) console.log(`${renderers.length} workers`);
+    // sample j is frame floor(j/mb), sub-frame j%mb; workers take samples in turn, ffmpeg gets them in order
+    const tOf = (j: number) => (Math.floor(j / mb) + (mb > 1 ? (shutter * (j % mb)) / mb : 0)) / fps;
+    const ready = new Map<number, Buffer>();
+    let next = 0;
+    let written = 0;
+    let flushing = false;
+    const flush = async () => {
+      if (flushing) return;
+      flushing = true;
+      while (ready.has(written)) {
+        const png = ready.get(written)!;
+        ready.delete(written);
+        written++;
+        if (written % (fps * 5 * mb) === 0) console.log(`frame ${written / mb}/${frames}`);
         if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
       }
-      if (i % (fps * 5) === 0) console.log(`frame ${i}/${frames}`);
-    }
+      flushing = false;
+    };
+    await Promise.all(renderers.map(async (r) => {
+      for (let j = next++; j < total; j = next++) {
+        await r.at(tOf(j));
+        ready.set(j, await r.shot());
+        // keep memory bounded: wait while this worker is far ahead of the writer
+        while (j - written > workers * 8) await new Promise((res) => setTimeout(res, 20));
+        await flush();
+      }
+    }));
+    await flush();
     ff.stdin.end();
     await new Promise((r) => ff.on('close', r));
     console.log(file);
   }
-  await browser.close();
+  await Promise.all(browsers.map((b) => b.close()));
   server.close();
 }

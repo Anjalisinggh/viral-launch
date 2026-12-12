@@ -13,7 +13,7 @@ has_voice=$("$PY" -c "import json,sys; print(1 if json.load(open(sys.argv[1])).g
 if [ "$has_voice" = 1 ] && [ ! -f "$P/out/voice.wav" ]; then
   "$PY" "$HERE/voiceover.py" "$P" "${2:?storyboard has voice lines: pass the Kokoro model dir}"
 fi
-node --experimental-strip-types --no-warnings "$HERE/render.ts" "$P"   # out/frames.mp4 + out/cues.json
+node --experimental-strip-types --no-warnings "$HERE/render.ts" "$P" ${WORKERS:+--workers "$WORKERS"}   # out/frames.mp4 + out/cues.json (WORKERS=6 renders in parallel)
 "$PY" "$HERE/sound.py" "$P"             # out/music.wav, sfx.wav, mix.wav
 name=$("$PY" -c "import json,sys,re; print(re.sub(r'[^a-z0-9]+','-',json.load(open(sys.argv[1])).get('title','launch').lower()).strip('-'))" "$P/storyboard.json")
 # -14 LUFS (where X, Reels, TikTok and Shorts play back), true peak under -1 dB

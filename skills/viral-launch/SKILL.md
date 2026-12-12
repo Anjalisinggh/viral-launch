@@ -63,7 +63,9 @@ Show the table to the user and wait for an OK before building.
    Live preview: the same with `--serve`, then open the printed `?play` URL.
 3. Voiced cut: `python3 <skill>/scripts/voiceover.py <project> <kokoro-model-dir>` (or record a real
    voice to `out/voice.wav` and write `out/vo.json`).
-4. Full build: `bash <skill>/scripts/build.sh <project>` → `out/<title>.mp4` (−14 LUFS, H.264 + AAC).
+4. Full build: `WORKERS=6 bash <skill>/scripts/build.sh <project>` → `out/<title>.mp4` (−14 LUFS,
+   H.264 + AAC). `WORKERS` renders frames in parallel browsers (about half the CPU cores); scenes with
+   3D and blur render several times slower than flat cards, so use it for them.
 5. Look at 4–6 frames from the final MP4 and check the loudness (ffmpeg `ebur128`) before
    calling it done.
 
