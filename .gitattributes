@@ -1,0 +1,5 @@
+# Keep shell scripts on LF so build.sh runs after a clone on Windows too
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.webp binary

@@ -1,4 +1,4 @@
 node_modules/
-examples/*/out/
+out/
 .DS_Store
 __pycache__/

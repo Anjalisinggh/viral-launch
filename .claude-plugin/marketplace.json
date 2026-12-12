@@ -1,0 +1,21 @@
+{
+  "name": "viral-launch",
+  "owner": {
+    "name": "Anjalisinggh"
+  },
+  "metadata": {
+    "description": "Plan and render product launch videos in code, plus the post that carries them",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "viral-launch",
+      "description": "Plan and make a launch or product video in code: hook, storyboard, on-screen text, synthesized music and sound effects, optional voiceover, rendered to MP4, plus the X / Instagram / TikTok post text",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/viral-launch"
+      ]
+    }
+  ]
+}

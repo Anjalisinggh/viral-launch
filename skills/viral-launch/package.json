@@ -3,7 +3,15 @@
   "private": true,
   "type": "module",
   "description": "An agent skill that plans and renders product launch videos in code.",
-  "engines": { "node": ">=22.13" },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Anjalisinggh/viral-launch.git",
+    "directory": "skills/viral-launch"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "render": "node --experimental-strip-types --no-warnings scripts/render.ts",
     "typecheck": "tsc -p ."
@@ -12,7 +20,7 @@
     "playwright": "1.49.1"
   },
   "devDependencies": {
-    "@types/node": "22.10.2",
+    "@types/node": "22.13.0",
     "typescript": "5.6.3"
   }
 }

@@ -1,6 +1,7 @@
 ---
 name: viral-launch
 description: Plan and make a launch or product video for an app or product, in code — hook, storyboard, on-screen text, music and sound effects, optional voiceover, rendered to MP4 — plus the X / Instagram / TikTok post that carries it. Use when the user asks for a launch video, product video, promo or demo reel, announcement video, a "video like the ones that go viral", or the post text for one.
+license: MIT
 ---
 
 # Viral launch video
@@ -70,13 +71,17 @@ add a `"kind": "html"` shot with custom markup, or add a new shot kind to
 `scripts/template/timeline.ts` (+ its type in `types.ts` and its look in `styles.ts`).
 
 ### 6. The post
-Give the post text, the first reply (with the link), and for Reels
-the caption, pinned comment and cover frame.
+Give the post text, the first reply (with the link), and for Reels the caption, pinned comment and
+cover frame.
 
 ## Setup (once per computer)
-- Tools: Node 22.13 or newer, ffmpeg, Python 3. macOS: `brew install node ffmpeg python`.
+- Tools: Node 22.13 or newer, ffmpeg, Python 3.
+  - macOS: `brew install node ffmpeg python`
+  - Windows: `winget install OpenJS.NodeJS Gyan.FFmpeg Python.Python.3.12`; run `build.sh` from Git
+    Bash with `PY=python` (Windows has no `python3` command).
+  - Linux: Node 22 from nodesource or nvm, then `sudo apt install ffmpeg python3-pip`.
 - In `<skill>`: `npm install && npx playwright install chromium`.
-- Python packages: `pip3 install numpy scipy soundfile`.
+- Python packages: `pip3 install numpy scipy soundfile` (`pip` on Windows).
 - Voiceover only: `pip3 install kokoro-onnx`, and download `kokoro-v1.0.onnx` + `voices-v1.0.bin`
   from the kokoro-onnx GitHub releases.
 
