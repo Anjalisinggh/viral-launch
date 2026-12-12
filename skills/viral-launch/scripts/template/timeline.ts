@@ -2,12 +2,14 @@
 // renderAt(t) poses every element, so a frame can be rendered in any order and ?t=12.5 shows
 // exactly what frame 12.5 s will be. render.ts steps renderAt through every frame.
 //
-// Shot kinds: card, chat, media, grid, montage, logo, html. Transitions in: cut, fade, push,
-// slide, scale-up, circle. Every field: references/storyboard-format.md.
+// Shot kinds: card, chat, media, grid, montage, logo, html, scene (3D camera + keyframed layers,
+// in scene.ts). Transitions in: cut, fade, push, slide, scale-up, circle, whip, zoom, wipe.
+// Every field: references/storyboard-format.md.
 //
 // Runs in the browser. render.ts strips the types before serving it, so only erasable
 // TypeScript is used here (no enums, namespaces or parameter properties).
 
+import { animateScene, buildScene, type LiveScene } from './scene.ts';
 import { STYLES } from './styles.ts';
 import type { Cue, Item, Shot, Storyboard, VoTiming } from './types.ts';
 
@@ -19,6 +21,8 @@ declare global {
     CUES: Cue[];
     renderAt: (t: number) => Promise<void>;
     videoReady: boolean;
+    MBLUR: number;
+    SHUTTER: number;
   }
 }
 
@@ -72,6 +76,7 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const p = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
 const outCubic = (x: number) => 1 - (1 - x) ** 3;
 const inOut = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+const outExpo = (x: number) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x));
 const outBack = (x: number) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
@@ -122,6 +127,7 @@ type Live = Shot & {
   media?: Element | null;
   pieces?: Piece[];
   subEl?: HTMLDivElement | null;
+  scene?: LiveScene;
 };
 
 const shots: Live[] = sb.shots.map((s, i) => ({
@@ -212,6 +218,9 @@ function build(s: Live) {
     case 'html':
       d.innerHTML = s.html; // escape hatch: anything custom; animate with the CSS variable --p (0→1 over the shot)
       break;
+    case 'scene':
+      s.scene = buildScene(s, d);
+      break;
   }
 }
 
@@ -219,7 +228,9 @@ for (const s of shots) {
   if (s.pixelated) s.d.classList.add('pixelated');
   if (s.background) { s.d.classList.add('image'); s.d.style.backgroundImage = `url("${s.background}")`; }
   build(s);
-  if (['slide', 'scale-up', 'circle', 'push'].includes(s.in ?? 'cut')) cue(s.at - 0.15, 'whoosh', 0.7);
+  if (['slide', 'scale-up', 'circle', 'push', 'whip', 'zoom', 'wipe'].includes(s.in ?? 'cut') && !s.silent) {
+    cue(s.at - 0.15, 'whoosh', 0.7);
+  }
 }
 for (const c of sb.cues ?? []) cue(c[0], c[1], c[2] ?? 1);
 CUES.sort((a, b) => a[0] - b[0]);
@@ -290,6 +301,9 @@ function animate(s: Live, lt: number) {
       }
       break;
     }
+    case 'scene':
+      animateScene(s, s.scene!, lt, videos);
+      break;
     case 'logo': {
       const x = outCubic(p(lt, 0, 0.6));
       const lk = s.d.firstElementChild as HTMLElement;
@@ -310,15 +324,64 @@ function transitionIn(s: Live, lt: number) {
   st.opacity = '1';
   st.clipPath = '';
   st.borderRadius = '';
+  st.filter = '';
   let tf = '';
+  const xo = outExpo(p(lt, 0, TIN));
   if (kind === 'fade') st.opacity = String(x);
   if (kind === 'push') { tf = `scale(${lerp(1.1, 1, outCubic(p(lt, 0, TIN)))})`; st.opacity = String(clamp(lt / 0.12)); }
   if (kind === 'slide') tf = `translateX(${(1 - x) * 100}%)`;
   if (kind === 'scale-up') { tf = `scale(${lerp(0.32, 1, x)})`; st.borderRadius = `${(1 - x) * 60}px`; }
   if (kind === 'circle') st.clipPath = `circle(${x * 75}% at ${s.circleAt ?? '50% 50%'})`;
+  // whip: a fast pan in from the right; the outgoing shot is thrown left (see exitFor)
+  if (kind === 'whip') { tf = `translateX(${(1 - xo) * 100}%)`; if (xo < 0.98) st.filter = `blur(${(1 - xo) * 26}px)`; }
+  // zoom: the outgoing shot rushes past the camera, the new one settles from slightly small
+  if (kind === 'zoom') { tf = `scale(${lerp(0.72, 1, xo)})`; st.opacity = String(clamp(lt / 0.16)); if (xo < 0.98) st.filter = `blur(${(1 - xo) * 18}px)`; }
+  // wipe: a slanted edge sweeps across
+  if (kind === 'wipe') { const a = x * 130; st.clipPath = `polygon(0 0, ${a}% 0, ${a - 30}% 100%, 0 100%)`; }
   // camera shake ("hit") on the first frames of a shot
   if (s.hit) tf += ` translate(${Math.sin(lt * 90) * 10 * (1 - p(lt, 0, 0.25))}px, 0)`;
   st.transform = `${tf} ${own}`.trim();
+}
+
+/** What a shot does while the next one transitions in over it. */
+function exitFor(s: Live, next: Live, t: number) {
+  const x = outExpo(p(t - next.at, 0, TIN));
+  const st = s.d.style;
+  if (next.in === 'whip') { st.transform = `translateX(${-x * 60}%) ${st.transform}`; st.filter = `blur(${x * 26}px)`; }
+  if (next.in === 'zoom') { st.transform = `scale(${lerp(1, 3.2, x)}) ${st.transform}`; st.opacity = String(1 - x); st.filter = `blur(${x * 14}px)`; }
+}
+
+// ---------------------------------------------------------------- film look: grain + vignette
+const look = sb.look ?? {};
+let grainEl: HTMLDivElement | null = null;
+if (look.grain || look.vignette) {
+  const lk = el('', '', stage);
+  lk.id = 'look';
+  if (look.grain) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(256, 256);
+    let seed = 12345;
+    for (let i = 0; i < img.data.length; i += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = seed >>> 24;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    grainEl = el('', 'grain', lk);
+    grainEl.style.backgroundImage = `url(${c.toDataURL()})`;
+    grainEl.style.opacity = String(look.grain);
+  }
+  if (look.vignette) el('', 'vig', lk).style.opacity = String(look.vignette);
+}
+function lookAt(t: number) {
+  if (!grainEl) return;
+  // a new grain position every frame, chosen by the frame number so renders repeat exactly
+  const f = Math.floor(t * (sb.fps ?? 30));
+  const h = (f * 2654435761) >>> 0;
+  grainEl.style.backgroundPosition = `${h % 256}px ${(h >>> 8) % 256}px`;
 }
 
 // ---------------------------------------------------------------- captions (voiced cuts)
@@ -359,7 +422,9 @@ async function renderAt(t: number) {
     if (!on) return;
     animate(s, t - s.at);
     transitionIn(s, t - s.at);
+    if (under && next) exitFor(s, next, t);
   });
+  lookAt(t);
   // slow camera breathing so nothing is ever perfectly still
   const drift = sb.drift ?? 0.012;
   cam.style.transform = `scale(${1 + drift * (0.5 + 0.5 * Math.sin(t * 0.35))})`;
@@ -373,6 +438,8 @@ window.DURATION = DURATION;
 window.FPS = sb.fps ?? 30;
 window.SIZE = [W, H];
 window.CUES = CUES;
+window.MBLUR = Math.max(1, Math.round(sb.motionBlur ?? 1));
+window.SHUTTER = sb.shutter ?? 0.5;
 window.renderAt = renderAt;
 
 const q = new URLSearchParams(location.search);

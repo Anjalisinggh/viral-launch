@@ -1,6 +1,6 @@
 ---
 name: viral-launch
-description: Plan and make a launch or product video for an app or product, in code — hook, storyboard, on-screen text, music and sound effects, optional voiceover, rendered to MP4 — plus the X / Instagram / TikTok post that carries it. Use when the user asks for a launch video, product video, promo or demo reel, announcement video, a "video like the ones that go viral", or the post text for one.
+description: Plan and make a launch or product video for an app or product, in code — hook, storyboard, on-screen text, music and sound effects, optional voiceover, rendered to MP4 — plus the X / Instagram / TikTok post that carries it. Use when the user asks for a launch video, product video, promo or demo reel, announcement video, a cinematic or showreel-style motion graphics video for a product or website, a "video like the ones that go viral", or the post text for one.
 license: MIT
 ---
 
@@ -33,6 +33,7 @@ Read the matching file in `references/kinds/`:
 | Text-card launch, 16:9, no voice | the main launch post on X | `x-text-cards.md` |
 | Voiceover reel, 9:16 | Instagram Reels, TikTok, Shorts | `reels-voiceover.md` |
 | 2x2 grid loop, 10–15 s | a follow-up post a week later; reach | `grid-loop.md` |
+| Showreel launch, 16:9, 30 s | a cinematic, motion-designer-grade launch: 3D camera, kinetic type, devices in space | `showreel.md` |
 | Breakdown / case study thread | "how we made it (steal it)" post | `breakdown-thread.md` |
 
 Any other file in `references/kinds/` is a kind the user added; offer it too.
@@ -66,8 +67,10 @@ Show the table to the user and wait for an OK before building.
 5. Look at 4–6 frames from the final MP4 and check the loudness (ffmpeg `ebur128`) before
    calling it done.
 
-Something the shot kinds can't do (an app's own animated UI, a character walking across a desktop):
-add a `"kind": "html"` shot with custom markup, or add a new shot kind to
+For camera moves, depth, parallax and kinetic type, use `"kind": "scene"` (keyframed 3D camera and
+layers; `references/storyboard-format.md`). For a final render, `"motionBlur": 3` gives real motion blur
+(3x render time). Something even a scene can't do (an app's own animated UI, a character walking across
+a desktop): add a `"kind": "html"` shot with custom markup, or add a new shot kind to
 `scripts/template/timeline.ts` (+ its type in `types.ts` and its look in `styles.ts`).
 
 ### 6. The post

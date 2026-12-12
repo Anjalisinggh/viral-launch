@@ -6,7 +6,7 @@
 //   node --experimental-strip-types render.ts <project>                   → out/frames.mp4 + out/cues.json
 //   node --experimental-strip-types render.ts <project> --stills 0,2.5,5  → out/still-<t>.png only
 //   node --experimental-strip-types render.ts <project> --serve           → live preview in your browser
-//   options: --fps 30  --port 4173
+//   options: --fps 30  --port 4173  --mblur 3 (sub-frames per frame; overrides storyboard motionBlur)
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -28,6 +28,7 @@ const serveOnly = flag('--serve') === true;
 const stills = flag('--stills');
 const port = Number(flag('--port') ?? 4173);
 const fpsFlag = flag('--fps');
+const mblurFlag = flag('--mblur');
 const project = resolve(args[0] ?? '.');
 if (!existsSync(join(project, 'storyboard.json'))) {
   console.error(`no storyboard.json in ${project}`);
@@ -90,6 +91,9 @@ if (serveOnly) {
   const [w, h]: [number, number] = await probe.evaluate(() => window.SIZE);
   const duration: number = await probe.evaluate(() => window.DURATION);
   const fps = Number(fpsFlag ?? (await probe.evaluate(() => window.FPS)));
+  // motion blur: render N sub-frames inside the shutter of each frame, average them in ffmpeg
+  const mb = Math.max(1, Math.round(Number(mblurFlag ?? (await probe.evaluate(() => window.MBLUR)))));
+  const shutter: number = await probe.evaluate(() => window.SHUTTER);
   writeFileSync(join(out, 'cues.json'), JSON.stringify(await probe.evaluate(() => window.CUES)));
   await probe.close();
 
@@ -110,15 +114,20 @@ if (serveOnly) {
     }
   } else {
     const file = join(out, 'frames.mp4');
+    const blend = mb > 1 ? ['-vf', `tmix=frames=${mb},select='not(mod(n+1,${mb}))',setpts=N/(${fps}*TB)`, '-r', String(fps)] : [];
     const ff = spawn('ffmpeg', [
-      '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', '-',
+      '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps * mb), '-c:v', 'png', '-i', '-',
+      ...blend,
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file,
     ], { stdio: ['pipe', 'inherit', 'inherit'] });
     const frames = Math.round(duration * fps);
+    if (mb > 1) console.log(`motion blur: ${mb} sub-frames per frame, shutter ${shutter}`);
     for (let i = 0; i < frames; i++) {
-      await frameAt(i / fps);
-      const png: Buffer = await stage.screenshot({ type: 'png' });
-      if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
+      for (let k = 0; k < mb; k++) {
+        await frameAt((i + (mb > 1 ? (shutter * k) / mb : 0)) / fps);
+        const png: Buffer = await stage.screenshot({ type: 'png' });
+        if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
+      }
       if (i % (fps * 5) === 0) console.log(`frame ${i}/${frames}`);
     }
     ff.stdin.end();

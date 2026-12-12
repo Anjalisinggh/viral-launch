@@ -11,6 +11,9 @@ One file describes the whole video. Each shot lasts until the next shot's `at` (
   "duration": 24,
   "bpm": 120,                        // beat = 60/bpm s; put cuts on multiples of it
   "drift": 0.012,                    // slow camera breathing on everything (0 = off)
+  "motionBlur": 3,                   // optional: sub-frames blended per frame (real motion blur; render time x3)
+  "shutter": 0.5,                    // optional: fraction of a frame the shutter is open (0.5 = 180°)
+  "look": { "grain": 0.07, "vignette": 0.28 },  // optional film grain + vignette over everything
   "brand": {
     "bg": "#fbefdc", "dark": "#141210", "ink": "#141210", "onDark": "#ffffff",
     "accent": "#f26a2e", "bubble": "#e9e9eb",
@@ -28,9 +31,9 @@ One file describes the whole video. Each shot lasts until the next shot's `at` (
 | field | meaning |
 |---|---|
 | `at` | start time (s) |
-| `kind` | `card`, `chat`, `media`, `grid`, `montage`, `logo`, `html` |
+| `kind` | `card`, `chat`, `media`, `grid`, `montage`, `logo`, `html`, `scene` |
 | `theme` | `"dark"` for the dark background (alternate light/dark sections) |
-| `in` | transition in: `cut` (default), `fade`, `push` (zoom-in settle), `slide`, `scale-up` (a small rounded card grows to full frame), `circle` (circle mask opens; `circleAt: "30% 60%"`) |
+| `in` | transition in: `cut` (default), `fade`, `push` (zoom-in settle), `slide`, `scale-up` (a small rounded card grows to full frame), `circle` (circle mask opens; `circleAt: "30% 60%"`), `whip` (fast blurred pan; the old shot is thrown left), `zoom` (the old shot rushes past the camera), `wipe` (a slanted edge sweeps across) |
 | `hit` | `true`: a short camera shake on the first frames (pair with a `hit`/`boom` cue) |
 | `background` | an image behind the shot |
 | `pixelated` | `true`: keep pixel art sharp when scaled |
@@ -60,6 +63,44 @@ frame. Each cut adds a `tick` cue (or the item's `sound`).
 
 **html** — `html`: any markup; style it in the project and animate with the CSS variable `--p`
 (0 → 1 across the shot).
+
+**scene** — a 3D stage for showreel motion: a keyframed `camera` and keyframed `layers`. See below.
+
+## scene
+
+```json
+{ "kind": "scene", "at": 4, "in": "zoom", "bg": "#faf3f1",
+  "camera": { "z": [[0, -1700], [4.5, 1250, "inOutQuint"]], "ry": [[0, -9], [4.5, 7]], "persp": 1500 },
+  "layers": [
+    { "type": "field", "items": ["assets/c1.png", "assets/c2.png"], "cards": 46, "area": [4600, 2700, 5600],
+      "w": 210, "h": 440, "dof": 4 },
+    { "type": "text", "text": "Wallpapers for\nyour *mood.*", "fixed": true, "size": 150, "at": 0.8 },
+    { "type": "media", "src": "assets/phone.png", "x": 400, "ry": [[0, 38], [1.2, -10, "outQuint"]], "w": 400, "h": 817 }
+  ] }
+```
+
+**Tracks.** Any number below can be a fixed value or keyframes `[[t, value, ease?], ...]`, with `t` in
+seconds from the shot's start. The ease shapes the move arriving at that key: `linear`, `in`, `out`,
+`inOut` (default), `outQuint`, `inOutQuint`, `outExpo`, `inExpo`, `inOutExpo`, `outBack`, `spring`, `hold`.
+
+**camera** — `persp` (perspective distance, px; default 1800; lower = wider lens), `x`/`y` (pan, px), `z`
+(dolly: positive moves into the scene), `rx`/`ry`/`rz` (orbit, deg), `shake` (handheld wobble, px).
+
+**Every layer** — `type`; `x`/`y` (px from the frame centre), `z` (towards the viewer), `rx`/`ry`/`rz`
+(deg), `s` (`sx`/`sy`), `o` (opacity), `blur` (px), `clip` (0 → 1 reveal from `clipFrom`: `left`,
+`right`, `top`, `bottom`, `center`), `w`/`h`/`radius` (px), `shadow`, `color`, `style` (extra CSS),
+`on: [from, to]` (visible only then), `fixed: true` (ignores the camera, drawn above the world: titles).
+
+| type | fields |
+|---|---|
+| `media` | `src` (image or video), `fit`, `focus`; `frame`: `phone`, `browser` (with `url`), `laptop`; video `start`, `rate` |
+| `text` | `text` (`*accent*`, `\n`), `size` (px), `weight`, `font: "serif"`, `tracking` (em), `leading`, `color`; `anim`: `rise` (masked, default), `fall`, `flip`, `blur`, `scale`, `track` (letters converge), `slide`, `type`, `fade`; `split`: `word` (default), `char`, `line`; `at`, `dur`, `stagger`, `ease`; `outAt` + `outAnim` to animate out; `count: {from, to, dur, decimals, prefix, suffix}` rolls a number |
+| `box` | a solid panel (`color`, `w`, `h`, `radius`); a big blurred box makes a glow |
+| `html` | `html`: any markup (gets the CSS variable `--p` = local time) |
+| `group` | `layers`: children that move together (their opacity and blur pass down) |
+| `field` | cards scattered through a 3D volume: `items` (images), `cards` (count), `area: [w, h, depth]`, `w`/`h` (card size), `seed`, `tilt`, `float` (bob, px), `dof` (blur per 1000 px from the focal plane), `dofMax`, `focusZ` |
+
+A scene adds no sound of its own: put `cues` on its moments.
 
 ## Music sections
 `mode`: `silence`, `ticks` (clock ticks only — tension), `sparse` (soft pluck + pad), `build` (sparse

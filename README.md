@@ -118,6 +118,7 @@ What happens next:
 | Voiceover reel | 9:16, 25–35 s, voice + captions | Reels, TikTok, Shorts | [`reels-voiceover.md`](skills/viral-launch/references/kinds/reels-voiceover.md) |
 | Grid loop | 2x2, 10–15 s, loops | a follow-up post | [`grid-loop.md`](skills/viral-launch/references/kinds/grid-loop.md) |
 | Breakdown thread | clips + thread script | a "how we made it" post | [`breakdown-thread.md`](skills/viral-launch/references/kinds/breakdown-thread.md) |
+| Showreel launch | 16:9, 30 s, 3D camera, kinetic type, motion blur | a cinematic, motion-designer-grade launch | [`showreel.md`](skills/viral-launch/references/kinds/showreel.md) |
 
 To add your own, drop a markdown file into `references/kinds/` describing its structure, timing,
 look and post. The skill offers it next time.
@@ -134,8 +135,12 @@ storyboard.json ──► scripts/template/timeline.ts ──► scripts/render.
 ```
 
 - **Shot kinds:** `card`, `chat`, `media` (images and screen recordings), `grid`, `montage`, `logo`,
-  `html` (custom markup).
-- **Transitions:** cut, fade, push, slide, scale-up, circle mask, plus a camera shake on hits.
+  `html` (custom markup), and `scene`: a 3D stage with a keyframed camera (dolly, orbit, pan, handheld
+  shake) and keyframed layers. Its layers include kinetic type with 9 presets, device frames, 3D card
+  fields with depth of field, and rolling counters.
+- **Transitions:** cut, fade, push, slide, scale-up, circle mask, whip pan, zoom-through, slanted wipe,
+  plus a camera shake on hits.
+- **Finish:** real motion blur (sub-frames blended per frame), film grain and vignette.
 - **Sound:** the music follows sections you set (`ticks`, `build`, `full`, `pad`, `silence`…) at your
   BPM; each cut, card and transition drops its own effect (pop, whoosh, boom, riser…). Nothing is
   sampled.
@@ -174,10 +179,10 @@ viral-launch/
 │       │   ├── hooks.md            openers for the first 2 seconds
 │       │   ├── sound.md            energy map and mixing rules
 │       │   ├── storyboard-format.md every storyboard field
-│       │   └── kinds/              one guide per kind of video
+│       │   └── kinds/              one guide per kind of video (incl. showreel.md)
 │       ├── scripts/
 │       │   ├── render.ts           frames → MP4, stills, live preview
-│       │   ├── template/           timeline.ts, styles.ts, types.ts (runs in the browser)
+│       │   ├── template/           timeline.ts, scene.ts, styles.ts, types.ts (runs in the browser)
 │       │   ├── sound.py            music, effects, mix
 │       │   ├── voiceover.py        optional Kokoro voiceover + caption timing
 │       │   └── build.sh            the whole pipeline
